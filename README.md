@@ -31,7 +31,7 @@ B2B SaaS teams win enterprise contracts by signing security questionnaires (*"Do
 
 ## 60-Second Judge Quickstart
 
-1. Install Vouch onto a Jira (and optionally Confluence) cloud test site using our Devpost **Production Installation Link**.
+1. Open our Devpost **Production Installation Link** and install onto your test site — **be sure to check the optional `Confluence` checkbox alongside `Jira`** before clicking **Install** so Vouch seeds live versioned Confluence policy pages and clause diffs *(also works on Jira-only sites via inline Forge SQL specs)*.
 2. Open **Jira → Apps → Vouch Trust Desk**.
 3. Pick any existing project/space (auto-detected) and click **`Seed Northwind Cloud Demo (~7s)`**.
 4. Click **`Simulate Engineering Drift`** to see `$830,000 ARR` ripple crimson across *Acme Bank ($480k)* and *Globex Health ($350k)* with a live `90 days → 365 days` Confluence diff and reopened Jira ticket alert.

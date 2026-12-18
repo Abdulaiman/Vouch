@@ -64,7 +64,8 @@ Scheduled daily drift sweeps, multi-framework mapping (SOC 2 Type II / ISO 27001
 ```markdown
 ## 60-Second Zero-Config Judge Walkthrough
 
-1. **Install Vouch on your Jira (and optionally Confluence) test site** using our Production Installation Link. *(Runs 100% natively on Atlassian Forge — "Runs on Atlassian" zero external egress, zero external API keys.)*
+1. **Install Vouch on your Jira + Confluence test site** using our Production Installation Link.
+   - **Important on the install screen:** Make sure to **check the optional `Confluence` checkbox alongside `Jira`** before clicking **Install**, so Vouch creates real versioned Confluence policy pages and live clause diffs! *(If installed on Jira-only, Vouch still works smoothly using inline Forge SQL policy specs.)* *(Runs 100% natively on Atlassian Forge — "Runs on Atlassian" zero external egress, zero external API keys.)*
 2. Open **Jira → Apps → Vouch Trust Desk**.
 3. Pick any existing project (auto-detected) and click **"Seed Northwind Cloud Demo (~7s)"**.
    - Seeds 6 Jira issues, 4 control policy specs (synced to Confluence if installed, or inline in Forge SQL if Jira-only), 10 security attestations, and 3 signed customer questionnaires (*Acme Bank $480k*, *Globex Health $350k*, *Initech $210k*). Everything starts **VERIFIED ($0 ARR at risk)**.

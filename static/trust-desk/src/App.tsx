@@ -1166,15 +1166,15 @@ export const App: React.FC = () => {
                     Toggle <strong>&ldquo;Expose tools to MCP-compatible apps&rdquo;</strong> to <strong>Enabled</strong>.
                   </li>
                   <li>
-                    Connect Claude Desktop, Cursor, or Claude Code to{' '}
-                    <code>https://mcp.atlassian.com/v2/mcp</code>:
+                    Connect Claude Desktop, Cursor, or Claude Code to Vouch&apos;s Forge MCP endpoint{' '}
+                    <code>https://mcp.atlassian.com/forge/54775b22-b77a-49f2-995e-8ba2f4585cea</code>:
                   </li>
                 </ol>
                 <pre
                   className="v-diff-box v-mono"
                   style={{ overflowX: 'auto', whiteSpace: 'pre-wrap' }}
                 >
-                  claude mcp add --transport http atlassian https://mcp.atlassian.com/v2/mcp
+                  {`# Claude Code / Cursor\nclaude mcp add --transport http vouch-trust-mcp https://mcp.atlassian.com/forge/54775b22-b77a-49f2-995e-8ba2f4585cea\n\n# Claude Desktop (mcp-remote bridge)\nnpx -y mcp-remote@0.1.38 https://mcp.atlassian.com/forge/54775b22-b77a-49f2-995e-8ba2f4585cea`}
                 </pre>
                 <div style={{ fontSize: 11, fontWeight: 700, marginTop: 12, marginBottom: 4 }}>
                   External Agent SKILL.md (for Claude Desktop / Cursor)

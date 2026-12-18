@@ -74,7 +74,7 @@ By default, Atlassian disables third-party `rovo:mcp` tools after installation u
 ```markdown
 ## 60-Second Zero-Config Judge Walkthrough
 
-1. **Install Vouch on your Jira (and optionally Confluence) test site** using our Production Installation Link above. *(Vouch runs 100% natively on Atlassian Forge — "Runs on Atlassian" zero-egress, zero external API keys, zero external servers.)*
+1. **Install Vouch on your Jira + Confluence test site** using our Production Installation Link above. **Important:** On the install modal, **check the optional `Confluence` checkbox alongside `Jira`** before clicking **Install** so Vouch syncs live versioned Confluence policy pages and clause diffs (if Jira-only, it gracefully uses inline Forge SQL specs). *(Runs 100% natively on Atlassian Forge — "Runs on Atlassian" zero-egress, zero external API keys, zero external servers.)*
 2. Open **Jira → Apps → Vouch Trust Desk**.
 3. Pick any existing project in the dropdown (auto-selected) and click **"Seed Northwind Cloud Demo (~7s)"**.
    - Creates 6 label-tagged Jira issues, 4 control policy specs (synced to Confluence if installed, or inline in Forge SQL if Jira-only), 10 security attestations, and 3 signed customer questionnaires (*Acme Bank $480k*, *Globex Health $350k*, *Initech $210k*). Everything starts **VERIFIED**.
