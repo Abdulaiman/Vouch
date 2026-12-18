@@ -1,0 +1,229 @@
+app:
+  id: ari:cloud:ecosystem::app/54775b22-b77a-49f2-995e-8ba2f4585cea
+  runtime:
+    name: nodejs26.x
+    memoryMB: 256
+    architecture: arm64
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false
+  rovo:
+    tag: vouch
+    description: Live security attestation drift, customer ARR exposure, and MCP verification.
+    keywords:
+      - security
+      - compliance
+      - trust
+      - mcp
+
+modules:
+  sql:
+    - key: main
+      engine: mysql
+
+  jira:globalPage:
+    - key: vouch-trust-desk
+      title: Vouch Trust Desk
+      resource: trust-desk-ui
+      resolver:
+        function: uiResolver
+
+  jira:issuePanel:
+    - key: vouch-issue-impact
+      title: Vouch Customer Promise Impact
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      resource: issue-panel-ui
+      render: native
+      resolver:
+        function: uiResolver
+
+  confluence:contentBylineItem:
+    - key: vouch-page-byline
+      title: Vouch Attestations
+      resource: byline-ui
+      render: native
+      resolver:
+        function: uiResolver
+
+  trigger:
+    - key: jira-change-trigger
+      function: eventTriggerFn
+      events:
+        - avi:jira:updated:issue
+        - avi:jira:created:issue
+    - key: confluence-change-trigger
+      function: eventTriggerFn
+      events:
+        - avi:confluence:updated:page
+    - key: app-installed-trigger
+      function: lifecycleFn
+      events:
+        - avi:forge:installed:app
+
+  consumer:
+    - key: drift-eval-consumer
+      queue: drift-eval-queue
+      function: asyncEvalFn
+
+  action:
+    - key: find-verified-answer
+      name: Find Verified Security Answer
+      function: actionHandler
+      actionVerb: GET
+      description: Matches a security question against live evidence-backed attestations and blocks stale answers.
+      inputs:
+        question:
+          title: Security Question
+          type: string
+          required: true
+          description: Raw customer security questionnaire question
+        customer:
+          title: Customer Name
+          type: string
+          required: false
+          description: Optional customer name for context
+
+    - key: inspect-exposure-and-impact
+      name: Inspect Drift Exposure and Change Impact
+      function: actionHandler
+      actionVerb: GET
+      description: Returns drifted claims, exposed customers and ARR, or pre-flight blast radius for an issue or spec.
+      inputs:
+        targetRef:
+          title: Target Reference
+          type: string
+          required: true
+          description: Jira issue key (e.g. SEC-14), Confluence page ID, or ALL for active exposure
+
+    - key: record-questionnaire-response
+      name: Record Verified Questionnaire Response
+      function: actionHandler
+      actionVerb: CREATE
+      description: Records verified security answers sent to a customer and rejects any drifted or invalidated rows.
+      inputs:
+        customer:
+          title: Customer Name
+          type: string
+          required: true
+          description: Customer receiving the questionnaire
+        arrUsd:
+          title: Deal ARR (USD)
+          type: integer
+          required: true
+          description: Annual contract value in USD
+        attestationIds:
+          title: Attestation IDs
+          type: string
+          required: true
+          description: Comma-separated IDs of verified attestations sent
+        dealIssueKey:
+          title: Deal Issue Key
+          type: string
+          required: false
+          description: Optional Jira issue key to comment with recorded summary
+
+    - key: request-or-apply-reattestation
+      name: Request or Apply Re-Attestation
+      function: actionHandler
+      actionVerb: UPDATE
+      description: Creates a Jira re-attestation task for the Teamwork Graph owner or re-pins evidence after review.
+      inputs:
+        attestationId:
+          title: Attestation ID
+          type: string
+          required: true
+          description: Target attestation ID
+        mode:
+          title: Mode
+          type: string
+          required: true
+          description: REQUEST_TASK to spawn Jira task, or REPIN to re-certify current evidence
+        reason:
+          title: Reason
+          type: string
+          required: false
+          description: Optional reason for re-attestation or re-pinning
+        newAnswerText:
+          title: Updated Answer Text
+          type: string
+          required: false
+          description: Optional updated answer text when re-pinning
+
+  rovo:skill:
+    - key: vouch-response-skill
+      name: Verified Security Questionnaire Playbook
+      description: Answer security questionnaires strictly from live-verified evidence and route stale claims.
+      source:
+        dir: src/skills/vouch-playbook
+      dependencies:
+        tools:
+          - find-verified-answer
+          - inspect-exposure-and-impact
+          - record-questionnaire-response
+          - request-or-apply-reattestation
+
+  rovo:mcp:
+    - key: vouch-mcp-server
+      name: Vouch Trust MCP Tools
+      tools:
+        - find-verified-answer
+        - inspect-exposure-and-impact
+        - record-questionnaire-response
+        - request-or-apply-reattestation
+
+  rovo:agent:
+    - key: vouch-trust-analyst
+      name: Vouch Trust Analyst
+      description: Audits live security-promise drift, customer ARR exposure, and verified questionnaire responses.
+      prompt: ./src/prompts/vouch-agent.md
+      actions:
+        - find-verified-answer
+        - inspect-exposure-and-impact
+        - record-questionnaire-response
+        - request-or-apply-reattestation
+      skills:
+        - vouch-response-skill
+      conversationStarters:
+        - Which signed customers hold a security promise that went stale?
+        - If we reopen the KMS key rotation issue, which customers and ARR are impacted?
+        - Answer these security questions strictly from verified live evidence
+
+  function:
+    - key: uiResolver
+      handler: index.uiHandler
+    - key: actionHandler
+      handler: index.actionHandler
+    - key: eventTriggerFn
+      handler: index.triggerHandler
+    - key: asyncEvalFn
+      handler: index.asyncHandler
+    - key: lifecycleFn
+      handler: index.lifecycleHandler
+
+resources:
+  - key: trust-desk-ui
+    path: static/trust-desk/dist
+  - key: issue-panel-ui
+    path: src/frontend/issue-panel.tsx
+  - key: byline-ui
+    path: src/frontend/byline.tsx
+
+permissions:
+  scopes:
+    - storage:app
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:page:confluence
+    - read:space:confluence
+    - write:page:confluence
+    - delete:page:confluence
+    - read:confluence-content.summary
+    - read:graph:issue:jira
+    - read:graph:project:jira
+    - read:graph:page:confluence
+    - read:graph:goal:atlassian
+    - read:graph:team:atlassian
+    - read:graph:user:atlassian

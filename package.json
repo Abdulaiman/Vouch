@@ -1,0 +1,28 @@
+{
+  "name": "vouch",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Vouch — Live Security-Promise Drift, ARR Exposure & MCP Verification App for Atlassian Forge",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "build:ui": "npm --prefix static/trust-desk run build",
+    "build": "npm run build:ui && npm run typecheck"
+  },
+  "dependencies": {
+    "@forge/api": "^8.6.1",
+    "@forge/bridge": "^7.5.1",
+    "@forge/events": "^3.0.13",
+    "@forge/kvs": "^2.1.5",
+    "@forge/react": "^12.6.2",
+    "@forge/resolver": "^2.0.2",
+    "@forge/sql": "^4.0.13",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.12",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
