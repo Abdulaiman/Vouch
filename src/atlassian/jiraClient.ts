@@ -129,73 +129,116 @@ export async function transitionIssueToCategory(
   issueKey: string,
   targetCategoryKey: 'done' | 'indeterminate' | 'new'
 ): Promise<boolean> {
-  try {
-    const res = await api
-      .asUser()
-      .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`);
-    if (!res.ok) return false;
-    const data = (await res.json()) as {
-      transitions?: Array<{
-        id: string;
-        name: string;
-        to?: { statusCategory?: { key?: string } };
-      }>;
-    };
-    const match = (data.transitions ?? []).find(
-      (t) => t.to?.statusCategory?.key?.toLowerCase() === targetCategoryKey
-    );
-    if (!match) return false;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 350 * attempt));
+    }
+    try {
+      const res = await api
+        .asUser()
+        .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`);
+      if (!res.ok) continue;
 
-    const postRes = await api
-      .asUser()
-      .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transition: { id: match.id } }),
-      });
-    return postRes.ok;
-  } catch {
-    return false;
+      const data = (await res.json()) as {
+        transitions?: Array<{
+          id: string;
+          name: string;
+          to?: { statusCategory?: { key?: string; name?: string } };
+        }>;
+      };
+      const list = data.transitions ?? [];
+      const match = list.find(
+        (t) =>
+          t.to?.statusCategory?.key?.toLowerCase() === targetCategoryKey ||
+          (targetCategoryKey === 'done' &&
+            t.to?.statusCategory?.name?.toLowerCase() === 'done')
+      );
+
+      if (!match) {
+        if (targetCategoryKey === 'done') {
+          const current = await getJiraIssue(issueKey);
+          if (current?.statusCategory.toLowerCase() === 'done') {
+            return true;
+          }
+          // Step through an intermediate status on multi-step workflows (e.g. To Do -> In Progress -> Done)
+          const stepThrough = list.find(
+            (t) => t.to?.statusCategory?.key?.toLowerCase() === 'indeterminate'
+          );
+          if (stepThrough) {
+            await api
+              .asUser()
+              .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ transition: { id: stepThrough.id } }),
+              });
+          }
+        }
+        continue;
+      }
+
+      const postRes = await api
+        .asUser()
+        .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transition: { id: match.id } }),
+        });
+      if (postRes.ok) {
+        return true;
+      }
+    } catch {
+      // Retry on transient Jira REST or eventual-consistency errors
+    }
   }
+  return false;
 }
 
 export async function reopenIssue(issueKey: string): Promise<{
   transitioned: boolean;
   toStatusName: string | null;
 }> {
-  try {
-    const res = await api
-      .asUser()
-      .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`);
-    if (!res.ok) return { transitioned: false, toStatusName: null };
-    const data = (await res.json()) as {
-      transitions?: Array<{
-        id: string;
-        name: string;
-        to?: { name?: string; statusCategory?: { key?: string } };
-      }>;
-    };
-    const list = data.transitions ?? [];
-    const match =
-      list.find((t) => t.to?.statusCategory?.key?.toLowerCase() === 'indeterminate') ??
-      list.find((t) => t.to?.statusCategory?.key?.toLowerCase() === 'new') ??
-      list.find((t) => t.to?.statusCategory?.key?.toLowerCase() !== 'done');
-    if (!match) return { transitioned: false, toStatusName: null };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    if (attempt > 0) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    }
+    try {
+      const res = await api
+        .asUser()
+        .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`);
+      if (!res.ok) continue;
+      const data = (await res.json()) as {
+        transitions?: Array<{
+          id: string;
+          name: string;
+          to?: { name?: string; statusCategory?: { key?: string } };
+        }>;
+      };
+      const list = data.transitions ?? [];
+      const match =
+        list.find((t) => t.to?.statusCategory?.key?.toLowerCase() === 'indeterminate') ??
+        list.find((t) => t.to?.statusCategory?.key?.toLowerCase() === 'new') ??
+        list.find((t) => t.to?.statusCategory?.key?.toLowerCase() !== 'done');
+      if (!match) return { transitioned: false, toStatusName: null };
 
-    const postRes = await api
-      .asUser()
-      .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ transition: { id: match.id } }),
-      });
-    return {
-      transitioned: postRes.ok,
-      toStatusName: match.to?.name ?? match.name,
-    };
-  } catch {
-    return { transitioned: false, toStatusName: null };
+      const postRes = await api
+        .asUser()
+        .requestJira(route`/rest/api/3/issue/${issueKey}/transitions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ transition: { id: match.id } }),
+        });
+      if (postRes.ok) {
+        return {
+          transitioned: true,
+          toStatusName: match.to?.name ?? match.name,
+        };
+      }
+    } catch {
+      // Retry once on transient error
+    }
   }
+  return { transitioned: false, toStatusName: null };
 }
 
 export async function getJiraIssue(issueKey: string): Promise<JiraIssueDetails | null> {

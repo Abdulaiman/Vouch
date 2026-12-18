@@ -12,6 +12,7 @@ import {
   deleteJiraIssue,
   getCurrentUser,
   getDefaultIssueTypeName,
+  getJiraIssue,
   listJiraProjects,
   reopenIssue,
   transitionIssueToCategory,
@@ -576,8 +577,24 @@ export async function seedNorthwindDemo(params: {
   };
     await saveSiteMeta(nextMeta);
 
-    // Allow Jira/Confluence REST transitions to settle, then run authoritative evaluation
-    await new Promise((resolve) => setTimeout(resolve, 1000));
+    // Allow Jira/Confluence REST transitions to settle, then verify & heal any stragglers
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const issueChecks = await Promise.all(
+      seededIssueKeys.map(async (key) => ({
+        key,
+        issue: await getJiraIssue(key),
+      }))
+    );
+    const stragglers = issueChecks.filter(
+      (entry) => entry.issue && entry.issue.statusCategory.toLowerCase() !== 'done'
+    );
+    if (stragglers.length > 0) {
+      await Promise.all(
+        stragglers.map((entry) => transitionIssueToCategory(entry.key, 'done'))
+      );
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    }
+
     await runDriftEvaluation({
       cloudId: params.cloudId,
       actorId: user.accountId,
